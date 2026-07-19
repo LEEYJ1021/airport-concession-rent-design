@@ -9,10 +9,11 @@ and passenger-linked rent) to evaluate which rent structures remain feasible
 for each concession category under a severe demand shock.
 
 This repository contains the analysis code, a de-identified version of the
-underlying panel, the full set of output tables, and the manuscript's
-figures. It is intended to let reviewers and readers re-run the empirical
-pipeline end to end and verify that every reported number reproduces exactly
-from the shared data.
+underlying panel, the full set of output tables, the manuscript's figures,
+and a `docs/` folder documenting how the panel was built before
+de-identification. It is intended to let reviewers and readers re-run the
+empirical pipeline end to end and verify that every reported number
+reproduces exactly from the shared data.
 
 ## Repository structure
 
@@ -27,6 +28,9 @@ from the shared data.
 ├── outputs/
 │   └── tables/                 # generated CSV tables (Table 1-6 + reproduction checks)
 ├── figures/                    # manuscript figures (see "Figures" below)
+├── docs/
+│   ├── README.md                                   # what the reference file below is and isn't
+│   └── full_pipeline_reference_raw_to_regression.py # raw-to-regression provenance reference (not runnable here; raw data not included)
 ├── requirements.txt
 ├── LICENSE
 └── README.md
@@ -74,6 +78,21 @@ statistics, and every scenario-based contract share reproduce **exactly**
 against the values reported in the manuscript (see
 [`outputs/tables/reproduction_checks.csv`](outputs/tables/reproduction_checks.csv) —
 32 / 32 checks pass to within floating-point rounding).
+
+### Provenance reference (`docs/`)
+
+[`docs/full_pipeline_reference_raw_to_regression.py`](docs/full_pipeline_reference_raw_to_regression.py)
+is the original, unmodified script that goes all the way from the raw
+POS-week extract to the store-month panel and regression sample. It is kept
+**only as a provenance reference**, so anyone auditing the pipeline can see
+exactly how `data/store_month_panel_deidentified.csv` was built before
+de-identification. It is not meant to be run in this repository, since the
+raw workbook it expects is not distributed here; see
+[`docs/README.md`](docs/README.md) for details. Everything downstream of
+store-month aggregation in that reference file — HDFE estimation, clustered
+standard errors, the deterministic stress path, and the contract simulation
+— is unchanged in [`src/analysis_core.py`](src/analysis_core.py), which is
+what actually runs in this repository.
 
 ## Reproducing the results
 
