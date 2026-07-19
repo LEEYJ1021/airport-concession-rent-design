@@ -1,0 +1,9 @@
+﻿item,value
+"Raw observations (reported, not recomputed here)",148305
+"Main-industry observations, 2018-May 2022 (reported, not recomputed here)",93361
+Store-month observations,5012
+Positive-sales-and-transaction store-months,4990
+Regression sample,3426 store-months
+Stores in regression sample,113
+Baseline period,2018-2019
+Shock/recovery period,January 2020-May 2022
