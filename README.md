@@ -4,12 +4,12 @@ Reproduction repository for a conditional stress test of airport concession paym
 
 The framework answers one conditional question: **given a declared revenue path and declared payment constraints, which payment formulas and fixed–variable mixes are feasible?** It does not estimate an optimal contract, the causal effect of a contract change, or behavioral responses (prices, effort, investment, passenger behavior). Actual contract terms (guarantee levels, sharing rates, passenger-linked schedules, relief, collections) are not observed.
 
-This repository contains the analysis code, a de-identified store-month panel, the output tables and figures, and documentation of how the panel and the auxiliary inputs were built. It is intended to let readers re-run the empirical pipeline and verify every headline number listed in [Expected headline values](#expected-headline-values).
+This repository contains the base analysis code, a de-identified store-month panel, the base output tables, the figure set, and documentation of how the panel was built. Auxiliary inputs and extended scripts used for the passenger-matched and robustness analyses are **available on request** (see [Additional materials](#additional-materials-available-on-request)). The documentation below specifies every analysis precisely enough to reproduce it, and lists [expected headline values](#expected-headline-values) for verification.
 
 ## Table of contents
 
 1. [Repository structure](#repository-structure)
-2. [Files added in this update](#files-added-in-this-update)
+2. [Additional materials (available on request)](#additional-materials-available-on-request)
 3. [Data and de-identification](#data-and-de-identification)
 4. [What changed in this update](#what-changed-in-this-update)
 5. [Method specification](#method-specification)
@@ -43,23 +43,25 @@ This repository contains the analysis code, a de-identified store-month panel, t
 └── README.md
 ```
 
-## Files added in this update
+## Additional materials (available on request)
 
-The update adds auxiliary inputs and documentation that are required to reproduce the new analyses. The code-to-output mapping for every table and figure is given in `docs/table_to_code_index.csv`; that index is the authoritative reference for which script produces which file.
+The analyses added in this update rely on inputs and scripts that are not part of the public file tree above. They are provided on reasonable request (for example, by opening an issue in this repository or contacting the maintainer).
 
-| Path | Content |
+| Material | Content |
 |---|---|
-| `data/passenger_series_airport_route_month.csv` | Official airport–route–month passenger counts (318 cells = 3 airports × 2 route classes × 53 months), keyed by the same pseudonymous airport labels as the panel |
-| `data/passenger_source_log.csv` | For every cell: source report issue, source-table identifier, URL and the originally printed value |
-| `data/cpi_ecos_901Y009.csv` | Monthly all-items consumer price index (2020 = 100) with retrieval date and vintage note |
-| `docs/data_dictionary.md` | Variable definitions, units, category and route-class codes, sample flags |
-| `docs/table_to_code_index.csv` | Table/figure → script → input → output mapping |
-| `outputs/tables/` | Extended output tables (see [Output tables](#output-tables)) |
-| `figures/` | Updated figure set (see [Figures](#figures)) |
+| Passenger series | Official airport–route–month passenger counts (318 cells = 3 airports × 2 route classes × 53 months), keyed by the same pseudonymous airport labels as the panel |
+| Passenger source log | For every cell: source report issue, source-table identifier, URL and the originally printed value; reconciliation and discrepancy checks |
+| CPI series | Monthly all-items consumer price index (2020 = 100) with retrieval date and vintage note |
+| Data dictionary | Variable definitions, units, category and route-class codes, sample flags |
+| Table-to-code index | Table/figure → script → input → output mapping for every extended output |
+| Extended scripts | Passenger matching, three-margin decomposition, feasibility conditions, alternative estimands (recorded sums, paired identifiers, balanced panel, PPML), contrasts and inference (Holm, wild bootstrap, simultaneous envelopes), price adjustment, selection and rent-field audits |
+| Extended output tables | The tables listed under [Output tables](#output-tables) |
+
+The base pipeline (Step 0 in [Reproducing the results](#reproducing-the-results)) runs from this repository alone.
 
 ## Data and de-identification
 
-The original extract contains commercially sensitive information: airport names, operating-company names, individual store/brand names, and internal customer and contract numbers. **None of that identifying text is included in this repository.** Before anything was committed, the original extract was passed once through [`src/deidentify_data.py`](src/deidentify_data.py):
+The original extract contains commercially sensitive information: airport names, operating-company names, individual store/brand names, and internal customer and contract numbers. **None of that identifying text is included in the data files of this repository.** Before anything was committed, the original extract was passed once through [`src/deidentify_data.py`](src/deidentify_data.py):
 
 | Field | Treatment |
 |---|---|
@@ -72,7 +74,7 @@ The original extract contains commercially sensitive information: airport names,
 
 The salt is a local environment variable (`DEID_SALT`) that is never written to disk or committed, so the identifier mapping is not reversible from the published data alone.
 
-> **Re-identification caveat.** The airport labels are pseudonyms, not a guarantee of anonymity. Combined with externally published descriptive counts (for example, airport-level passenger volumes or record counts), the labels can be linked to real airports. The passenger series shipped here is public official data and is keyed to the same pseudonymous labels. Users should not attempt to re-identify airports, operators or stores. The store-level monetary records are commercially sensitive; they are released for reproducibility and academic use subject to the data provider's permission.
+> **Re-identification caveat.** The airport labels are pseudonyms, not a guarantee of anonymity. Combined with externally published descriptive counts (for example, airport-level passenger volumes or record counts), the labels can be linked to real airports. Public official passenger data provided on request are keyed to the same pseudonymous labels. Users should not attempt to re-identify airports, operators or stores. The store-level monetary records are commercially sensitive; they are released for reproducibility and academic use subject to the data provider's permission.
 
 **What is preserved** because it is needed to reproduce every reported statistic: industry category, floor, domestic/international designation, landside/airside designation, bid type, floor area, annual rent, monthly sales, monthly transaction count and all date fields.
 
@@ -95,7 +97,7 @@ Store identifiers are **administrative identifiers** (airport, customer number, 
 
 ## What changed in this update
 
-This section lists every change relative to the previous release, with the exact settings needed to reproduce it.
+This section lists every change relative to the previous release, with the exact settings needed to reproduce it. Items that depend on the [additional materials](#additional-materials-available-on-request) are marked.
 
 ### A. Scope: from scenario simulation to conditional feasibility
 
@@ -110,17 +112,17 @@ This section lists every change relative to the previous release, with the exact
 
 The scenario-weighted share calculation (`table6_model_implied_revenue_linked_share.csv`) is still produced by `run_analysis.py` and is still covered by `reproduction_checks.csv`, but it is a **legacy output kept for audit continuity**. It is not used for any reported conclusion.
 
-### B. New input: official passenger series
+### B. New input: official passenger series (on request)
 
 - **Source.** Passenger-transport sections of 29 monthly aviation-market-trend reports published by the national aviation portal (Air Portal), covering January 2018–May 2022.
-- **Cells.** Current-month and prior-year comparisons provide 318 unique airport × route-class × month cells (3 airports × 2 route classes × 53 months). Each cell retains issue, source-table identifier, URL and printed value in `data/passenger_source_log.csv`. No missing month is interpolated.
+- **Cells.** Current-month and prior-year comparisons provide 318 unique airport × route-class × month cells (3 airports × 2 route classes × 53 months). Each cell retains issue, source-table identifier, URL and printed value in the passenger source log. No missing month is interpolated.
 - **Definition.** Fare-paying passengers: domestic = departures; international = departures plus arrivals; the source's domestic-stopover exception is retained. Directional definitions differ across route classes and are **never combined** into a common total.
 - **Reconciliation checks (all with zero difference in the selected values).** 30 January–May cumulative values; 24 annual totals; 30 overlapping monthly values reported in more than one issue.
 - **One documented discrepancy.** `Airport_A` international traffic in February 2020: 193,121 (contemporaneous report) versus 193,620 (later comparison). The value 193,121 is used because it reconciles with subsequent cumulative totals. Substituting the alternative changes the largest fitted log coefficient by 0.000266.
 - **Printed dashes.** 22 dashes are preserved and provisionally encoded as zero reported traffic.
 - **Limitation.** Transcription was reconciled against totals but not independently audited cell by cell against source images.
 
-### C. New step: matching POS records to passengers
+### C. New step: matching POS records to passengers (on request)
 
 - **Key.** Airport × route class × month. Never category alone.
 - **Route class.** `국내선` → domestic; `국제선` → international. Records designated mixed (`국내/국제선`), general building (`일반건물`), cargo terminal (`화물청사`) or missing have no unambiguous route class.
@@ -155,7 +157,7 @@ Normalized payment index `a(w,x) = 1 − w + w·x`; tenant multiplier `b(w,x) = 
 - **Policy grid.** 41 caps `c = 1.00, 1.05, …, 3.00` × 51 floors `h = 0.00, 0.02, …, 1.00` = 2,091 pairs per category and sample; two samples × three categories give 12,546 monthly-path combinations. Grid values are illustrative design ranges, not calibrated targets.
 - **Window equal-weight mean.** Exact only when reference sales are equal across the months of the window; otherwise approximate (the fitted indices are measured against month-of-year baselines).
 
-### F. Alternative estimands (new)
+### F. Alternative estimands (new; on request)
 
 All are reported as different estimands, not corrections.
 
@@ -168,14 +170,14 @@ All are reported as different estimands, not corrections.
 
 PPML details: negative net-sales rows are excluded, not recoded; all-zero identifier effects and singleton histories are removed; sales are scaled to KRW millions for numerical conditioning (changes intercepts, not multipliers); full identified dummy design, Newton steps with line search, linear-programming separation check, score-moment and adding-up checks. Sample variants: positive sample (3,426 rows / 113 identifiers); retained identifiers including six zeros (3,432 / 113); all nonnegative records (4,991 rows / 234 identifiers, including eight zeros, after dropping 7 negatives, 7 zero-only identifier records and 7 positive singletons). All specifications converge with relative score error below 2×10⁻¹⁵.
 
-### G. Inference (new)
+### G. Inference (new; on request)
 
 - **Annual covariance.** Two-way cluster by identifier and year-month: `V_ID + V_YM − V_ID∩YM`, CR1 correction with full-design rank (including absorbed effects), `t` reference with `min(#clusters) − 1 = 52` degrees of freedom. Negative covariance-diagonal estimates are flagged and not converted into p-values or intervals. Intervals are pointwise.
 - **Cross-category contrasts.** For each outcome (sales, transactions, ticket) and year (2020, 2021, 2022): `d = β_retail − β_F&B`, `Var(d) = V_RR + V_FF − 2·V_RF`. Reported as index ratio `exp(d)`, pointwise interval, unadjusted p, Holm-adjusted p over the nine primary contrasts within each sample, and Holm over the three ticket contrasts as a sensitivity family.
 - **Wild bootstrap.** One-way identifier wild restricted cluster bootstrap, 4,999 Rademacher replications, null imposed in residuals. It does not preserve common year-month dependence and is not a two-way bootstrap.
 - **Monthly path uncertainty.** Component-sum covariance `V⁺ = V_ID + V_YM` (weakly larger than the two-way estimator); Bonferroni across the 87 category-month sales coefficients per sample with `t(52, 1 − 0.05/(2·87)) = 3.6685`; limits exponentiated into a simultaneous rectangle. Because feasible sets are monotone in the sales index, the rectangle is propagated to feasible-month counts, inner/outer common-share sets and the all-month floor boundary. These are conservative sensitivity envelopes, not probabilities and not coverage guarantees.
 
-### H. Price adjustment (new)
+### H. Price adjustment (new; on request)
 
 Sales and average ticket are divided by the monthly all-items CPI (Bank of Korea ECOS series `901Y009`, item `0`, 2020 = 100; retrieved 25 November 2026, Korean time; one consistent vintage including the retrospective 2022 revision documented in the statistical office's 19 December 2023 notice). Transactions, samples and regressors are unchanged. This is a broad purchasing-power adjustment, not a product-price or assortment adjustment. Rent calculations stay in nominal units. Because a common deflator rescales all categories identically, the retail-to-F&B ticket contrast is the same in nominal and real terms.
 
@@ -192,7 +194,7 @@ Sales and average ticket are divided by the monthly all-items CPI (Bank of Korea
 ### J. Corrections and clarifications to earlier outputs
 
 - The feasibility results never used the denominator floor ε; documentation and outputs now state this explicitly.
-- Figures are generated from unrounded values and checked against their tables.
+- Figures are checked against their tables.
 - "Optimal" language was removed from outputs describing scenario-selected shares.
 - Annual-index feasibility is retained only as a comparison; monthly and window tests are the primary outputs.
 
@@ -202,7 +204,7 @@ Sales and average ticket are divided by the monthly all-items CPI (Bank of Korea
 2. **Payment family.** `T_it(w) = (1−w)·R^M + w·ρ·S_it`; passenger-linked `T^PAX = R^M·n_it`.
 3. **HDFE regression.** For outcome *k*: `Y_it^k = α_i^k + δ_m(t)^k + Σ_g Σ_y β_gy^k D_igyt + u_it^k`, with identifier and month-of-year effects absorbed by iterative Frisch–Waugh–Lovell demeaning (an equivalent full-dummy design gives identical point estimates and covariances). The 2018–2019 baseline is omitted. Outcomes: log sales, transactions, average ticket and, in the matched sample, log passengers, log transaction intensity and log passenger-linked burden.
 4. **Stress path.** Category-year indicators are replaced by category-month indicators (same baseline and fixed effects); `x̂_g,t = exp(β̂_g,t^S)` for the 29 months January 2020–May 2022.
-5. **Feasibility maps.** Evaluate Section E conditions at each fitted month; count feasible months `K(c,h) = Σ_t 1{c·x_t ≥ h}`; compute `x_min`, `x̄_H`, and `g`.
+5. **Feasibility maps.** Evaluate the Section E conditions at each fitted month; count feasible months `K(c,h) = Σ_t 1{c·x_t ≥ h}`; compute `x_min`, `x̄_H` and `g`.
 6. **Diagnostic only.** Inverse-index statistic `J_g(ε) = mean_t[(1/max{x̂_g,t, ε} − 1)²]` at floors 0, 0.5%, 1%, 2.5%, 5%, 10%, 20%, 30%. It penalizes below-normal burden in high-sales states, is not a distress probability, and does not enter any map.
 
 ## Reproducing the results
@@ -218,18 +220,18 @@ python src/run_analysis.py \
 
 This regenerates the base tables in `outputs/tables/` (sample flow, HDFE year indices, stress-path summaries, rent ratios, annual feasible intervals, legacy scenario shares) and `reproduction_checks.csv`, which cross-checks 32 headline numbers (32 / 32 pass to within floating-point rounding).
 
-The extended analyses use two additional inputs: the passenger series (`data/passenger_series_airport_route_month.csv`) and the CPI series (`data/cpi_ecos_901Y009.csv`). Run them in this order; `docs/table_to_code_index.csv` lists the script and output file for each step.
+The extended analyses use two additional inputs (the passenger series and the CPI series) and extended scripts, all available on request. Run them in this order; the table-to-code index supplied with the materials lists the script and output file for each step.
 
-| Step | Stage | Inputs | Produces |
-|---|---|---|---|
-| 0 | Base pipeline (command above) | panel | base tables, 32 checks |
-| 1 | Passenger matching and audit | panel, passenger series | matched sample (3,285 / 106), matching audit |
-| 2 | Three-margin decomposition and passenger-linked burden | matched sample | passenger-matched indices, burden by segment |
-| 3 | Monthly stress path and feasibility maps | panel (original and matched samples) | feasible-month counts, `x_min`, window sets, gaps, grid |
-| 4 | Alternative estimands | panel | recorded sums, paired IDs, balanced panel, PPML |
-| 5 | Contrasts and inference | covariance matrices from steps 2–4 | Holm tables, Wald tests, bootstrap p-values, simultaneous envelopes |
-| 6 | Price adjustment | panel, CPI series | CPI-adjusted ticket indices |
-| 7 | Selection and rent-field audit | panel | inclusion/exclusion, coverage, standardized differences |
+| Step | Stage | Inputs | Produces | Availability |
+|---|---|---|---|---|
+| 0 | Base pipeline (command above) | panel | base tables, 32 checks | This repository |
+| 1 | Passenger matching and audit | panel, passenger series | matched sample (3,285 / 106), matching audit | On request |
+| 2 | Three-margin decomposition and passenger-linked burden | matched sample | passenger-matched indices, burden by segment | On request |
+| 3 | Monthly stress path and feasibility maps | panel (original and matched samples) | feasible-month counts, `x_min`, window sets, gaps, grid | On request |
+| 4 | Alternative estimands | panel | recorded sums, paired IDs, balanced panel, PPML | On request |
+| 5 | Contrasts and inference | covariance matrices from steps 2–4 | Holm tables, Wald tests, bootstrap p-values, simultaneous envelopes | On request |
+| 6 | Price adjustment | panel, CPI series | CPI-adjusted ticket indices | On request |
+| 7 | Selection and rent-field audit | panel | inclusion/exclusion, coverage, standardized differences | On request |
 
 Random seeds for bootstrap steps are fixed in the scripts and recorded in the output headers.
 
@@ -243,27 +245,27 @@ python src/deidentify_data.py --input /path/to/original_extract.csv \
 
 ## Expected headline values
 
-Use these to verify a run.
+Use these to verify a run. The last column states whether the value can be reproduced from the files in this repository alone.
 
-| Quantity | Expected |
-|---|---|
-| Raw POS-week records / main-category records / store-months | 148,305 / 93,361 / 5,012 |
-| Administrative identifiers | 248 |
-| Log-eligible regression sample | 3,426 rows, 113 identifiers (duty-free 7, F&B 82, retail 24) |
-| Passenger-matched sample | 3,285 rows, 106 identifiers (duty-free 7, F&B 76, retail 23) |
-| Conditional sales index, Jan–May 2022 (log FE) | duty-free 0.005; F&B 0.779; retail 1.011 |
-| Transactions / ticket index, Jan–May 2022 | F&B 0.776 / 1.004; retail 0.901 / 1.122 |
-| Passenger-linked burden, all matched | F&B 0.992 [0.762, 1.290]; retail 1.019 [0.795, 1.308] |
-| Passenger-linked burden, domestic F&B | 1.235 [1.052, 1.449] (the only one of six segments whose interval excludes 1) |
-| Feasible months at c = 1.5, h = 0.8 (matched) | duty-free 0/29; F&B 23/29; retail 25/29 |
-| Worst-month index (matched) | duty-free 0.003037; F&B 0.272513 (2020-04); retail 0.200182 (2020-04) |
-| Worst-month gap at c = 1.5, h = 0.8 (per 100) | 79.5; 39.1; 50.0 |
-| 29-month window mean; feasible set at 1.5 / 0.8 | F&B 0.6753, [0, 0.616]; retail 0.8333, [0, 1] |
-| Passenger-linked test, Jan–May 2022 | all-matched F&B misses the floor by 0.013; retail and domestic F&B feasible |
-| CPI-adjusted retail ticket index (original / matched) | 1.046 [0.991, 1.105] / 1.041 [0.984, 1.101] |
-| Retail-to-F&B ticket ratio, 2022 | 1.117, unadjusted p = 0.015, Holm (nine) 0.138 |
-| Simultaneous-envelope feasible months (matched) | F&B 6–28; retail 11–29; duty-free 0–7 |
-| Bonferroni critical value | 3.6685 |
+| Quantity | Expected | Reproducible from this repository |
+|---|---|---|
+| Raw POS-week records / main-category records | 148,305 / 93,361 | Provenance only (raw data not distributed) |
+| Store-months / administrative identifiers | 5,012 / 248 | Yes |
+| Log-eligible regression sample | 3,426 rows, 113 identifiers (duty-free 7, F&B 82, retail 24) | Yes |
+| Conditional sales index, Jan–May 2022 (log FE, original sample) | duty-free 0.005; F&B 0.779; retail 1.011 | Yes |
+| Transactions / ticket index, Jan–May 2022 (original sample) | F&B 0.776 / 1.004; retail 0.901 / 1.122 | Yes |
+| Bonferroni critical value `t(52, 1 − 0.05/174)` | 3.6685 | Yes (closed form) |
+| Passenger-matched sample | 3,285 rows, 106 identifiers (duty-free 7, F&B 76, retail 23) | On request |
+| Passenger-linked burden, all matched | F&B 0.992 [0.762, 1.290]; retail 1.019 [0.795, 1.308] | On request |
+| Passenger-linked burden, domestic F&B | 1.235 [1.052, 1.449] (the only one of six segments whose interval excludes 1) | On request |
+| Feasible months at c = 1.5, h = 0.8 (matched) | duty-free 0/29; F&B 23/29; retail 25/29 | On request |
+| Worst-month index (matched) | duty-free 0.003037; F&B 0.272513 (2020-04); retail 0.200182 (2020-04) | On request |
+| Worst-month gap at c = 1.5, h = 0.8 (per 100) | 79.5; 39.1; 50.0 | On request |
+| 29-month window mean; feasible set at 1.5 / 0.8 | F&B 0.6753, [0, 0.616]; retail 0.8333, [0, 1] | On request |
+| Passenger-linked test, Jan–May 2022 | all-matched F&B misses the floor by 0.013; retail and domestic F&B feasible | On request |
+| CPI-adjusted retail ticket index (original / matched) | 1.046 [0.991, 1.105] / 1.041 [0.984, 1.101] | On request |
+| Retail-to-F&B ticket ratio, 2022 | 1.117, unadjusted p = 0.015, Holm (nine) 0.138 | On request |
+| Simultaneous-envelope feasible months (matched) | F&B 6–28; retail 11–29; duty-free 0–7 | On request |
 
 Small numerical differences in the last digit can arise from floating-point rounding.
 
@@ -282,7 +284,7 @@ Base tables (produced by `run_analysis.py`):
 | `table6_model_implied_revenue_linked_share.csv` | **Legacy** scenario-weighted share; not used for any reported conclusion |
 | `reproduction_checks.csv` | 32 headline numbers cross-checked against this run |
 
-Extended tables (added in this update; exact file names in `docs/table_to_code_index.csv`):
+Extended tables (available on request together with the extended scripts):
 
 | Content |
 |---|
@@ -301,22 +303,24 @@ Extended tables (added in this update; exact file names in `docs/table_to_code_i
 
 ## Figures
 
-The `figures/` folder contains the figure set generated by the updated pipeline:
+The `figures/` folder contains twelve figures. Unless stated otherwise, the feasibility figures use the passenger-matched sample, the stress window January 2020–May 2022 (29 months) and the illustrative targets `c = 1.5`, `h = 0.8` (critical sales index `h/c = 0.533`). These targets are illustrative design values, not recommended policy.
 
-| Figure | Content |
+| File | Content |
 |---|---|
-| Research framework | Revenue generation (passengers × transactions per passenger × ticket), payment accounting (fixed→sales-linked mix, passenger-linked base), decision support (monthly, all-month, window and passenger-linked tests) |
-| Sample construction | Flow from raw POS-week records to the original and passenger-matched regression samples, with composition by category |
-| Industry recovery paths | Conditional sales, transaction and average-ticket indices by category, 2020 to May 2022 (panels use different vertical ranges) |
-| Passenger-linked burden | Burden index with pointwise intervals by route class and zone, Jan–May 2022 (log scale) |
-| Cap–floor maps | Feasible months out of 29 across the policy grid with the exact all-month boundary, for F&B and retail (duty-free in a separate map) |
-| Worst month and settlement horizon | Worst-month gap and worst-month index versus window mean relative to `h/c` |
-| Passenger-linked feasible region | Region `h ≤ n ≤ c·x` with the three January–May 2022 segments |
-| Annual-index feasible intervals | Feasible share intervals by category and year at the annual indices |
-| All-month boundary | Maximum all-month payment floor by burden cap, original versus matched paths |
-| Sampling envelopes | All-month floor boundary with the simultaneous-rectangle envelope |
+| `Figure1_framework.png` | **Framework.** Three columns. (A) *Revenue generation*: sales `S = P × I × A` (passengers · transactions per passenger · ticket); store-month fixed-effects decomposition (three airports; log, PPML and recorded-sum estimands); segment paths `x̂(g,t)` and `n(g,t)` by route, zone and category. (B) *Payment accounting*: normalized contract `T(w) = (1−w)R + wρS`; payment index `a = 1 − w + wx` and tenant multiplier `b = a/x`; passenger-linked payment `a = n`, `b = n/x` with traffic as a declared scenario base. (C) *Decision support*: monthly test `cx ≥ h` with count `K(c,h)`; passenger base `h ≤ n ≤ cx`; common mix `c·x_min ≥ h`; settlement window `c·x̄_H ≥ h`; robustness and uncertainty across estimands, samples and bands. The footer states that the sales path is exogenous and behavioral feedback is excluded from the baseline |
+| `Figure2_sample_flow.png` | **Sample construction.** 148,305 raw POS-week records → 93,361 main-category records (2018–May 2022) → 5,012 store-months (248 identifiers) → 3,426 regression rows (113 identifiers) → 3,285 passenger-matched rows (106 identifiers). Footer: baseline 2018–2019; stress window January 2020–May 2022 (2022 partial) |
+| `Figure3_recovery_paths.png` | **Recovery paths.** Conditional sales (solid), transactions (dashed) and average-ticket (dotted) indices for duty-free, F&B and retail in 2020, 2021 and January–May 2022; 2018–2019 = 1.0 (grey line). Point estimates only, without intervals; panels use different vertical ranges. Duty-free sales and transactions are near zero; F&B sales track transactions; retail sales exceed transactions through a higher ticket |
+| `Figure4_passenger_burden.png` | **Passenger-linked burden by segment, January–May 2022.** Fitted passenger index divided by sales index (log scale; reference 1) with pointwise 95% intervals for six segments: all matched (F&B 76, retail 23 identifiers), domestic (49, 17) and domestic airside (12, 4). Only domestic F&B (1.235) excludes 1; domestic airside retail has four identifiers and a very wide interval |
+| `Figure5_annual_feasible_intervals.png` | **Annual-index feasible shares.** Feasible interval `[w_L, w_U]` (solid) or conflict `w_L > w_U` (hatched) by category and year at `c = 1.5`, `h = 0.8`. Duty-free is in conflict in every year; F&B 2020 conflicts in the original sample but is feasible in the matched sample, illustrating that annual binary classifications are sensitive to sample composition; F&B 2021–2022 and retail 2020–2022 are feasible |
+| `Figure6_FB_map.png` | **F&B cap–floor map.** Colors show the number of feasible fitted months out of 29 (a count, not a probability) over tenant-burden caps `c ∈ [1, 3]` and airport-payment floors `h ∈ [0, 1]`. The blue line is the exact all-month boundary `h = min{1, c·x_min}`: below it a single mix works in every month. The cross marks the illustration `c = 1.5`, `h = 0.8` |
+| `Figure7_retail_map.png` | **Retail cap–floor map.** Same construction as F&B. Retail's all-month boundary lies lower than F&B's because its worst month is lower, even though its average recovery is higher |
+| `Figure8_frontiers.png` | **All-month feasibility frontiers.** Largest payment floor compatible with every month, as a function of the burden cap, for duty-free, F&B and retail; passenger-matched (solid) and original POS (dashed) paths. These are analytical point-estimate boundaries, not confidence bands. Duty-free is indistinguishable from zero |
+| `Figure9_worst_month_window.png` | **Worst month versus settlement window.** (A) Worst-month shortfall `max(0, h − c·x_min)` per 100 of reference payment: duty-free 79.5, F&B 39.1, retail 50.0. (B) For F&B and retail, the worst-month index `x_min` (triangle) and the 29-month window mean `x̄_H` (circle) against the threshold `h/c = 0.533`: the window mean lies above the threshold while the worst month lies far below it |
+| `Figure10_passenger_linked_region.png` | **Feasible region for a passenger-linked payment.** Shaded region `h ≤ n ≤ c·x` in the (sales index `x`, traffic index `n`) plane; solid line `n = c·x` (tenant cap), dash-dot line `n = h` (airport floor), dashed line `n = x` (burden 1). January–May 2022 segments: F&B domestic (`b = 1.235`) and retail all matched (`b = 1.019`) are feasible; F&B all matched (`b = 0.992`, open cross) misses the floor by 0.013 |
+| `Figure11_envelope.png` | **Sampling sensitivity of the all-month boundary.** For duty-free, F&B and retail: maximum all-month payment floor by burden cap (fitted path, solid line) with the approximate simultaneous sensitivity envelope (shaded; 87-coefficient Bonferroni rectangle with component-sum covariance); dashed line marks the illustrative 80% floor. The envelope is a conservative sensitivity bound, not a future-feasibility probability. Retail's envelope is very wide |
+| `FigureD1_dutyfree_map.png` | **Duty-free cap–floor map.** Same construction as Figures 6–7. The fitted path rests on seven retained identifiers (three contributing positive records in 2022), predominantly international; the map is not a description of the whole duty-free category. Almost the entire grid is infeasible; this follows arithmetically from sales about 99.5% below baseline |
 
-Figure files are regenerated from unrounded values; any figure value can be compared with its table through `docs/table_to_code_index.csv`.
+Figure data come from the same outputs as the tables; the table-to-code index supplied with the additional materials maps each figure to its generating script and input table.
 
 ## Interpretation and scope
 
@@ -332,7 +336,7 @@ Figure files are regenerated from unrounded values; any figure value can be comp
 ## Requirements
 
 - Python ≥ 3.10
-- `numpy`, `pandas` (see `requirements.txt`; add any further packages listed there for the extended steps)
+- `numpy`, `pandas` (see `requirements.txt`) for the base pipeline; the extended scripts supplied on request may list further packages
 
 No proprietary software or licensed data are required.
 
